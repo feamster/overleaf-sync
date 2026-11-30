@@ -38,6 +38,12 @@ jobs:
           git config credential.helper store
           echo "https://git:${OVERLEAF_GIT_TOKEN}@git.overleaf.com" > ~/.git-credentials
 
+          # Fail fast with a pointer to the token if Overleaf rejects authentication
+          if ! git ls-remote overleaf >/dev/null 2>&1; then
+            echo "::error::Overleaf authentication failed (token expired or revoked?). The current token is kept outside git in ~/.mcp-auth/overleaf/git-token (Box: mcp-auth/overleaf/git-token). Refresh with: gh secret set OVERLEAF_GIT_TOKEN -R ${GITHUB_REPOSITORY} < ~/.mcp-auth/overleaf/git-token  (new tokens: https://www.overleaf.com/user/settings > Git Integration)"
+            exit 1
+          fi
+
           # Detect the Overleaf default branch (older projects use master, newer ones use main)
           OL_BRANCH=$(git ls-remote --symref overleaf HEAD | sed -n 's#^ref: refs/heads/\(.*\)\tHEAD$#\1#p')
           if [ -z "$OL_BRANCH" ]; then

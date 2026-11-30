@@ -53,9 +53,32 @@ After running the script, add two secrets to your GitHub repository:
 
 1. Go to: `https://github.com/YOUR_USERNAME/YOUR_REPO/settings/secrets/actions`
 2. Add `OVERLEAF_PROJECT_ID` - the ID from your Overleaf project URL
-3. Add `OVERLEAF_GIT_TOKEN` - from https://www.overleaf.com/user/settings (Git Integration section)
+3. Add `OVERLEAF_GIT_TOKEN` - read from the local token file (see **Token storage** below)
 
-The script will show you the exact values to use and the URL where to add them.
+If the `gh` CLI is installed, the script sets both secrets for you, reading the token from the token file. Otherwise it shows the exact commands and URL to use.
+
+### Token storage (never commit tokens)
+
+The Overleaf Git token **never goes in any git repository**, including this one. It lives in one place:
+
+```
+~/.mcp-auth/overleaf/git-token      # synced across Macs with Box mcp-auth/overleaf/git-token
+```
+
+Override the location with `OVERLEAF_TOKEN_FILE=/path/to/file`. `.gitignore` here blocks `overleaf-token` and `*.token` as a backstop.
+
+**When authentication fails** (the workflow logs `Overleaf authentication failed`, or a local push to `git.overleaf.com` is rejected):
+
+1. Check whether `~/.mcp-auth/overleaf/git-token` already holds a newer token than the repo's secret. If it does, go to step 3.
+2. Otherwise create a token at https://www.overleaf.com/user/settings (Git Integration) and write it to **both** `~/.mcp-auth/overleaf/git-token` and the Box copy (`mcp-auth/overleaf/git-token`). Write real files, not symlinks; unison prefers the Box copy.
+3. Push the token to every repo that uses it:
+   ```bash
+   for r in $(gh repo list YOUR_USERNAME --limit 300 --json name -q '.[].name'); do
+     gh secret list -R YOUR_USERNAME/$r 2>/dev/null | grep -q '^OVERLEAF_GIT_TOKEN' &&
+       gh secret set OVERLEAF_GIT_TOKEN -R YOUR_USERNAME/$r < ~/.mcp-auth/overleaf/git-token
+   done
+   ```
+4. For local clones that push straight to Overleaf, update the stored credential (`git credential-osxkeychain erase` for `git.overleaf.com`) or the remote URL.
 
 ### Finding Your Overleaf Project ID
 
@@ -129,7 +152,7 @@ If both you and collaborators edit simultaneously:
 - Git
 - GitHub account
 - Overleaf account (free tier works)
-- Overleaf Git Token (from Account Settings)
+- Overleaf Git Token (from Account Settings), stored in `~/.mcp-auth/overleaf/git-token`
 
 ## Troubleshooting
 

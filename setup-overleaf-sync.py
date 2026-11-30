@@ -11,6 +11,37 @@ import subprocess
 import argparse
 from pathlib import Path
 
+# The Overleaf Git token lives OUTSIDE this repo. Never copy it into a repo.
+# Default: ~/.mcp-auth/overleaf/git-token (synced across Macs via Box/unison).
+# Override with the OVERLEAF_TOKEN_FILE environment variable.
+TOKEN_FILE = Path(os.environ.get(
+    "OVERLEAF_TOKEN_FILE", Path.home() / ".mcp-auth" / "overleaf" / "git-token"
+))
+
+
+def set_secrets_with_gh(owner, repo_name, overleaf_id):
+    """Set the repo's secrets with the gh CLI, piping values over stdin so
+    the token never appears on a command line, in a file in the repo, or in
+    output. Returns True if the token secret was set."""
+    if shutil.which("gh") is None:
+        return False
+    full = f"{owner}/{repo_name}"
+    if overleaf_id:
+        subprocess.run(["gh", "secret", "set", "OVERLEAF_PROJECT_ID", "-R", full],
+                       input=overleaf_id, text=True, capture_output=True)
+        print(f"✓ Set OVERLEAF_PROJECT_ID on {full}")
+    if not TOKEN_FILE.is_file():
+        print(f"! No token file at {TOKEN_FILE}; set OVERLEAF_GIT_TOKEN manually (see below).")
+        return False
+    token = TOKEN_FILE.read_text().strip()
+    r = subprocess.run(["gh", "secret", "set", "OVERLEAF_GIT_TOKEN", "-R", full],
+                       input=token, text=True, capture_output=True)
+    if r.returncode == 0:
+        print(f"✓ Set OVERLEAF_GIT_TOKEN on {full} from {TOKEN_FILE}")
+        return True
+    print(f"! gh secret set failed: {r.stderr.strip()}")
+    return False
+
 
 def run_command(cmd, cwd=None, check=True):
     """Run a shell command and return the result."""
@@ -102,8 +133,10 @@ def main():
             owner, repo_name = repo_path_part.split("/")
             secrets_url = f"https://github.com/{owner}/{repo_name}/settings/secrets/actions"
 
+            token_set = set_secrets_with_gh(owner, repo_name, args.overleaf_id)
+            print()
             print("=" * 70)
-            print("NEXT STEPS - Set up GitHub Secrets")
+            print("NEXT STEPS - Set up GitHub Secrets" + (" (token already set)" if token_set else ""))
             print("=" * 70)
             print()
             print(f"1. Go to: {secrets_url}")
@@ -117,9 +150,10 @@ def main():
                 print(f"   - Value: {args.overleaf_id}")
             print()
             print("   Secret 2: OVERLEAF_GIT_TOKEN")
-            print("   - Get this from: https://www.overleaf.com/user/settings")
-            print("   - Scroll to 'Git Integration' section")
-            print("   - Copy the token shown there")
+            print(f"   - Stored locally in: {TOKEN_FILE}  (never commit it)")
+            print(f"   - Set it with: gh secret set OVERLEAF_GIT_TOKEN -R {owner}/{repo_name} < {TOKEN_FILE}")
+            print("   - New token: https://www.overleaf.com/user/settings > Git Integration;")
+            print(f"     write it to {TOKEN_FILE} (and the Box copy), then rerun this script")
             print()
             print("=" * 70)
             print()
