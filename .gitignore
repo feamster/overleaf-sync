@@ -27,3 +27,7 @@ Thumbs.db
 # (each paper repo should be its own git repository)
 */
 !venv/
+
+# Never commit Overleaf credentials
+overleaf-token
+*.token
