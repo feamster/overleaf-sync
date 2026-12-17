@@ -31,3 +31,7 @@ Thumbs.db
 # Never commit Overleaf credentials
 overleaf-token
 *.token
+
+# Claude Code skills shipped with this repo
+!skills/
+!skills/*/

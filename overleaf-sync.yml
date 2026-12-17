@@ -71,13 +71,14 @@ jobs:
               git commit -m "Merge conflict from Overleaf sync - manual resolution needed [skip ci]"
 
               # Push to a conflict resolution branch
-              CONFLICT_BRANCH="overleaf-sync-conflict-$(date +%Y%m%d-%H%M%S)"
-              git checkout -b $CONFLICT_BRANCH
-              git push origin $CONFLICT_BRANCH
+              # One fixed branch, overwritten each run, instead of a new branch per run
+              CONFLICT_BRANCH="overleaf-sync-conflict"
+              git checkout -B $CONFLICT_BRANCH
+              git push --force origin $CONFLICT_BRANCH
 
-              echo "::warning::Merge conflict detected. Created branch '$CONFLICT_BRANCH' with conflicts for manual resolution."
-              echo "To resolve: git fetch && git checkout $CONFLICT_BRANCH"
-              exit 0
+              echo "::error::Overleaf and GitHub have diverged (merge conflict). main is NOT being synced until this is resolved. Conflicted merge is on branch '$CONFLICT_BRANCH'."
+              echo "To resolve: merge overleaf/$OL_BRANCH into main locally, fix conflicts, push to both remotes, then delete '$CONFLICT_BRANCH'."
+              exit 1
             fi
 
             # Push to GitHub if merge was successful
@@ -104,11 +105,11 @@ jobs:
 
               # Try to merge remote changes
               if ! git merge "overleaf/$OL_BRANCH" -m "Auto-merge Overleaf changes before push [skip ci]" --no-edit --allow-unrelated-histories; then
-                echo "::warning::Cannot push to Overleaf - merge conflict detected. Run the workflow manually to sync from Overleaf first."
+                echo "::error::Cannot push to Overleaf - merge conflict with edits made on Overleaf. This commit is on GitHub only; resolve the conflict locally and push to both remotes."
 
                 # Reset to pre-merge state
                 git merge --abort
-                exit 0
+                exit 1
               fi
 
               # Push the merged result back to GitHub
@@ -126,8 +127,8 @@ jobs:
                 echo "Push failed, retrying after 2 seconds..."
                 sleep 2
               else
-                echo "::error::Failed to push to Overleaf after $MAX_RETRIES attempts. This usually means someone is actively editing on Overleaf. The changes are saved on GitHub and will sync on the next hourly run."
-                exit 0
+                echo "::error::Failed to push to Overleaf after $MAX_RETRIES attempts. This usually means someone is actively editing on Overleaf. The changes are saved on GitHub but scheduled runs only pull from Overleaf, so re-run this workflow or push again."
+                exit 1
               fi
             fi
           done
