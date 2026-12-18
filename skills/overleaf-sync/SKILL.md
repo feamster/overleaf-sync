@@ -14,7 +14,7 @@ GitHub-wins silently overwrites co-authors' text, and they will not notice.
 
 ## Setup facts
 
-(Keep `$1`-style positional variables out of this file: the skill loader substitutes them with the invocation arguments.)
+(Never write a dollar sign followed by a digit in this file: the skill loader substitutes them with the invocation arguments.)
 
 - Overleaf URL: `git remote get-url overleaf`, i.e. `https://git.overleaf.com/<project-id>`.
 - Token: `~/Library/CloudStorage/Box-Box/mcp-auth/overleaf/git-token` (user `git`). Global git
