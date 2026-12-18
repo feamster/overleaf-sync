@@ -14,6 +14,8 @@ GitHub-wins silently overwrites co-authors' text, and they will not notice.
 
 ## Setup facts
 
+(Keep `$1`-style positional variables out of this file: the skill loader substitutes them with the invocation arguments.)
+
 - Overleaf URL: `git remote get-url overleaf`, i.e. `https://git.overleaf.com/<project-id>`.
 - Token: `~/Library/CloudStorage/Box-Box/mcp-auth/overleaf/git-token` (user `git`). Global git
   config sets the wrong username for git.overleaf.com, so always pass the token inline with
@@ -23,7 +25,7 @@ GitHub-wins silently overwrites co-authors' text, and they will not notice.
 ```bash
 TOK=$(cat ~/Library/CloudStorage/Box-Box/mcp-auth/overleaf/git-token)
 OL="https://git:${TOK}@git.overleaf.com/$(git remote get-url overleaf | sed 's#.*/##')"
-OLB=$(git -c credential.helper= ls-remote --symref "$OL" HEAD | awk '/^ref:/{sub("refs/heads/","",$2);print $2}')
+OLB=$(git -c credential.helper= ls-remote --symref "$OL" HEAD | sed -n 's#^ref: refs/heads/\([^[:space:]]*\).*#\1#p')
 git -c credential.helper= fetch -q "$OL" "$OLB:refs/remotes/overleaf/$OLB"
 ```
 
